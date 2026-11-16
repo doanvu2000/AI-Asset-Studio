@@ -427,12 +427,15 @@ const sendSource = computed<SendSource>(() => {
   const list = selectedGroups.value
   const projects = new Set(list.map((g) => g.project))
   const one = list.length === 1
+  const imageLeads = list.map((g) => g.lead.blob).filter((b) => b.mime.startsWith('image/'))
   return {
     projectId: projects.size === 1 ? list[0]?.project : undefined,
     blobs: [(list.find((g) => g.lead.blob.mime.startsWith('image/')) ?? list[0])?.lead.blob].filter((b): b is BlobRef => !!b),
+    batchBlobs: one ? undefined : imageLeads,
+    batchSkipped: one ? undefined : list.length - imageLeads.length,
     versionIds: list.flatMap((g) => g.versions.map((v) => v.id)),
     stepIds: [...new Set(list.flatMap((g) => g.versions.map((v) => v.step_id)))],
-    omit: one ? ['gallery'] : ['gallery', 'recipe']
+    omit: one || imageLeads.length >= 2 ? ['gallery'] : ['gallery', 'recipe']
   }
 })
 const compareKeys = ref<string[] | null>(null)

@@ -70,6 +70,7 @@ type Source = 'images' | 'prompts'
 const batchMode = ref(false)
 const source = ref<Source>('images')
 const files = ref<File[]>([])
+const sentImages = ref<BlobRef[]>([])
 const promptText = ref('')
 const uploaded = ref(0)
 const folderInput = ref<HTMLInputElement | null>(null)
@@ -91,7 +92,7 @@ const prompts = computed(() =>
     .map((l) => l.trim())
     .filter(Boolean)
 )
-const itemCount = computed(() => (source.value === 'images' ? files.value.length : prompts.value.length))
+const itemCount = computed(() => (source.value === 'images' ? sentImages.value.length || files.value.length : prompts.value.length))
 const overLimit = computed(() => itemCount.value > MAX_BATCH)
 
 const IMAGE_EXT = /\.(png|jpe?g|webp)$/i
@@ -99,6 +100,7 @@ function takeFiles(e: Event): void {
   const el = e.target as HTMLInputElement
   const picked = [...(el.files ?? [])].filter((f) => IMAGE_EXT.test(f.name))
   el.value = ''
+  sentImages.value = []
   const key = (f: File): string => f.webkitRelativePath || f.name
   files.value = picked.sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true }))
 }
@@ -125,13 +127,27 @@ watch(
 
 // "Gửi tới > Chạy flow" links here with `input.<name>=<hash>` and `project`; applied once the form for this flow exists.
 const pending = ref<Record<string, string> | null>(null)
-useQueryPrefill(['project', `${PREFILL_PREFIX}*`], (q) => (pending.value = q))
+useQueryPrefill(['project', 'batch', `${PREFILL_PREFIX}*`], (q) => (pending.value = q))
 watch(
   [def, pending],
   async ([d, q]) => {
     if (!d || !q || d.id !== props.id) return
     pending.value = null
     if (q.project && (!projects.loaded || projects.byId(q.project))) projectId.value = q.project
+    if (q.batch) {
+      const target = imageInput.value
+      const spec = target ? d.inputs[target] : undefined
+      const hashes = q.batch.split(',').filter(Boolean)
+      const got = await Promise.all(hashes.map((h) => api().blobInfo(h).catch(() => null)))
+      const ok = got.filter((b): b is BlobRef => !!b && !!spec && fits(spec as RecipeInputSpec, b))
+      if (ok.length < hashes.length) toasts.push(sentFileError(new SentFileMismatch(`${hashes.length - ok.length}/${hashes.length} tệp không còn hoặc không hợp lệ cho workflow này`)), 'error', 6000)
+      if (ok.length) {
+        source.value = 'images'
+        batchMode.value = true
+        files.value = []
+        sentImages.value = ok
+      }
+    }
     for (const [k, hash] of Object.entries(q)) {
       if (!k.startsWith(PREFILL_PREFIX)) continue
       const name = k.slice(PREFILL_PREFIX.length)
@@ -188,7 +204,9 @@ async function submitBatch(): Promise<void> {
   uploaded.value = 0
   try {
     let items: { inputs: Record<string, unknown>; title?: string }[]
-    if (source.value === 'images') {
+    if (source.value === 'images' && sentImages.value.length)
+      items = sentImages.value.map((b) => ({ inputs: { [target]: spec.type === 'images' ? [b.hash] : b.hash }, title: stem(b.name ?? 'ảnh') }))
+    else if (source.value === 'images') {
       const res = await settlePool(files.value, UPLOAD_CONCURRENCY, async (f) => {
         const ref = await api().uploadBlob(f)
         uploaded.value += 1
@@ -282,7 +300,8 @@ async function submit(): Promise<void> {
             </div>
             <input ref="folderInput" class="hidden" type="file" webkitdirectory multiple @change="takeFiles" />
             <input ref="filesInput" class="hidden" type="file" accept="image/png,image/jpeg,image/webp" multiple @change="takeFiles" />
-            <p v-if="files.length" class="caption">{{ files.slice(0, 3).map((f) => f.name).join(', ') }}{{ files.length > 3 ? '…' : '' }}</p>
+            <p v-if="sentImages.length" class="caption">{{ sentImages.slice(0, 3).map((b) => b.name ?? b.hash.slice(0, 8)).join(', ') }}{{ sentImages.length > 3 ? '…' : '' }} (gửi từ Thư viện)</p>
+            <p v-else-if="files.length" class="caption">{{ files.slice(0, 3).map((f) => f.name).join(', ') }}{{ files.length > 3 ? '…' : '' }}</p>
           </div>
           <div v-else class="f">
             <label for="wf-prompts" class="f-label">Prompt cho “{{ promptInput ? label(promptInput, def.inputs[promptInput]!) : '' }}” <span class="caption">(mỗi dòng một lượt)</span></label>

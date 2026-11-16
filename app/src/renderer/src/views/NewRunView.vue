@@ -15,7 +15,7 @@ import PresetSelect from '@/components/PresetSelect.vue'
 import RunPresetMenu from '@/components/RunPresetMenu.vue'
 import TweenNumber from '@/components/TweenNumber.vue'
 import ProjectSelect from '@/components/ProjectSelect.vue'
-import { sentFileError } from '@/composables/sendTo'
+import { SentFileMismatch, sentFileError } from '@/composables/sendTo'
 import { useRecipes } from '@/stores/recipes'
 import { useFit } from '@/stores/fit'
 import { useProjects } from '@/stores/projects'
@@ -30,7 +30,7 @@ import { useUiMode } from '@/composables/uiMode'
 import { LANE_LABEL, stepName } from '@/composables/format'
 import { RECIPE_GROUP_LABEL, RECOMMENDED_RECIPES, recipeGroup, recipePitch, type RecipeGroup } from '@/assets/art'
 import { QUICK_MATERIALS, quickStyleLabel } from '@/assets/quickPrompts'
-import { PREFILL_PREFIX } from '@/composables/followUp'
+import { fits, PREFILL_PREFIX } from '@/composables/followUp'
 
 const recipes = useRecipes()
 const projects = useProjects()
@@ -249,8 +249,19 @@ watch(
   async (r) => {
     if (!r) return
     const wanted = Object.entries(route.query).filter(([k]) => k.startsWith(PREFILL_PREFIX))
-    if (!wanted.length) return
-    void router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([k]) => !k.startsWith(PREFILL_PREFIX))) })
+    const sentBatch = typeof route.query.batch === 'string' ? route.query.batch.split(',').filter(Boolean) : []
+    if (!wanted.length && !sentBatch.length) return
+    void router.replace({ query: Object.fromEntries(Object.entries(route.query).filter(([k]) => !k.startsWith(PREFILL_PREFIX) && k !== 'batch')) })
+    if (sentBatch.length && fileInputs.value.length) {
+      const got = await Promise.all(sentBatch.map((h) => api().blobInfo(h).catch(() => null)))
+      const spec = r.inputs[fileInputs.value[0]!]
+      const ok = got.filter((b): b is BlobRef => !!b && !!spec && fits(spec, b))
+      if (ok.length < sentBatch.length) toasts.push(sentFileError(new SentFileMismatch(`${sentBatch.length - ok.length}/${sentBatch.length} tệp không còn hoặc không hợp lệ cho recipe này`)), 'error', 6000)
+      if (ok.length) {
+        varyBy.value = 'files'
+        batchFiles.value = ok
+      }
+    }
     for (const [k, v] of wanted) {
       const name = k.slice(PREFILL_PREFIX.length)
       const hashes = (Array.isArray(v) ? v : [v]).filter((h): h is string => !!h)

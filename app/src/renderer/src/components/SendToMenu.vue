@@ -6,6 +6,7 @@ import { ChevronDown, Send } from '@lucide/vue'
 import { useFlows } from '@/stores/flows'
 import { useProjects } from '@/stores/projects'
 import { useRecipes } from '@/stores/recipes'
+import { useToasts } from '@/stores/toasts'
 import { recordRecent, sendItems, type SendItem, type SendSource } from '@/composables/sendTo'
 import PackDialog from './PackDialog.vue'
 import LibraryImportDialog from './LibraryImportDialog.vue'
@@ -16,6 +17,7 @@ const router = useRouter()
 const recipes = useRecipes()
 const projects = useProjects()
 const flows = useFlows()
+const toasts = useToasts()
 const uid = useId()
 const open = ref(false)
 const packOpen = ref(false)
@@ -40,7 +42,7 @@ async function show(): Promise<void> {
   if (performance.now() < quietUntil) return
   const r = button.value?.getBoundingClientRect()
   if (!r) return
-  const left = Math.max(8, Math.min(r.left, window.innerWidth - 308))
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - 428))
   const below = window.innerHeight - r.bottom - 12
   // The Gallery selection bar sits at the bottom edge, so open upwards when that side has more room.
   pos.value = below < 240 && r.top - 12 > below ? { left, bottom: window.innerHeight - r.top + 4, maxHeight: Math.min(420, r.top - 12) } : { left, top: r.bottom + 4, maxHeight: Math.min(420, below) }
@@ -66,12 +68,15 @@ function choose(i: number): void {
   else if (it.target === 'import') importOpen.value = true
   else if (it.to) {
     recordRecent(it, sourceName())
+    if (it.notice) toasts.push(it.notice, 'info', 4000)
     void router.push(it.to)
   }
 }
 
 function sourceName(): string | undefined {
   const s = props.source
+  const batch = s.batchBlobs?.filter((b) => b.mime.startsWith('image/')).length ?? 0
+  if (batch >= 2) return `${batch} ảnh`
   const name = s.blobs?.[0]?.name || s.importBlobs?.[0]?.name
   if (name) return name
   return s.folder?.split(/[\\/]/).filter(Boolean).pop() ?? projects.byId(s.projectId)?.name
@@ -136,7 +141,7 @@ useEventListener(window, 'scroll', () => close(false), { capture: true, passive:
         <p class="s-head caption">Gửi tới</p>
         <template v-for="(it, i) in items" :key="it.id">
           <hr v-if="i > 0 && it.target !== 'recipe' && it.target !== 'flow' && ['recipe', 'flow'].includes(items[i - 1]?.target ?? '')" class="s-sep" />
-          <div :id="itemId(i)" role="menuitem" class="s-item" :class="{ active: i === active }" @mousemove="active = i" @click="choose(i)">
+          <div :id="itemId(i)" role="menuitem" class="s-item" :class="{ active: i === active }" :title="it.label" @mousemove="active = i" @click="choose(i)">
             <span class="s-label">{{ it.label }}</span>
             <span v-if="it.hint" class="s-hint">{{ it.hint }}</span>
           </div>
@@ -160,7 +165,7 @@ useEventListener(window, 'scroll', () => close(false), { capture: true, passive:
 .s-menu {
   position: fixed;
   z-index: 60;
-  width: 300px;
+  width: 420px;
   overflow-y: auto;
   padding: 5px;
   border-radius: var(--r-md);
