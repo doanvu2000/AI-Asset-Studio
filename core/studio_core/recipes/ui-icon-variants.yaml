@@ -6,12 +6,14 @@ description: >-
 inputs:
   image: {type: image, label: Ảnh icon / nút (nền trong suốt)}
   count: {type: int, default: 6, min: 2, max: 12, label: Số biến thể màu}
+  jitter: {type: float, default: 0, min: 0, max: 45, label: "Lệch hue ngẫu nhiên (độ, 0 = đều)"}
+  seed: {type: int, default: 0, min: 0, max: 99999, label: Seed lệch hue}
   review: {type: bool, default: true, label: Chờ chọn (tắt = lấy bản đầu)}
 steps:
   - id: variants
     kind: op.hue_variants
     in: {images: inputs.image}
-    params: {count: "${inputs.count}"}
+    params: {count: "${inputs.count}", jitter: "${inputs.jitter}", seed: "${inputs.seed}"}
   - id: pick
     kind: gate.pick
     in: {images: variants.images}

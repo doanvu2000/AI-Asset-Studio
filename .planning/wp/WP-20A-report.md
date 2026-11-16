@@ -1,0 +1,9 @@
+## WP-20A — DONE
+- Đã đổi: `app/src/renderer/src/components/RunDiff.vue` (hash trần 64 hex trong inputs/params → `api().blobInfo` có cache theo hash → ô thumbnail; hash lỗi → hiện `abcd1234…ef90`; `sig` vẫn theo hash). `core/studio_core/ops/hue_variants.py` (param `jitter` 0-45 độ + `seed`, numpy `default_rng(seed)` lệch hue mỗi biến thể; jitter=0 đi đúng đường cũ). `core/studio_core/engine/kinds.py` (catalog op.hue_variants thêm `jitter`, `seed`). `core/studio_core/recipes/ui-icon-variants.yaml` (inputs `jitter`, `seed`, truyền vào step). `core/tests/test_hue_variants_jitter.py` mới. Regen `integrations/*/skills/asset-studio/references/recipes.md`.
+- Tiêu chí: 6/6 đạt (hash trần hiện thumbnail; hash hỏng không vỡ layout; jitter=0 giống cũ; seed lặp lại; khác seed khác ảnh; typecheck sạch).
+- Audit: không debug log, không code chết; không đụng hot file/file cấm. `version` op giữ "1" (jitter=0 ra ảnh y hệt); lưu ý recipe giờ luôn gửi `jitter`/`seed` nên cache key step variants của run cũ miss 1 lần.
+- Review: edge: chuỗi không đúng dạng hash (hoa/ngắn) giữ text cũ; mảng nhiều hash trần vẫn hiện JSON (chưa làm); blobInfo 404 cache null cả phiên. Tên file output giữ theo góc gốc (`_hue090.png`) kể cả khi lệch.
+- Test: `node scripts/check.mjs --tests tests/test_hue_variants_jitter.py tests/test_library_import_hashes.py` → OK 2/2 (3 test mới + test cũ pass); `cd app && npm run typecheck` → sạch.
+- Nhìn: `docs/qa/r20/WP-20A/01_rundiff_bare_hash_thumbs.png` (vite mock cổng 5320, patch getRun trong trang để gắn hash trần; đã tắt PID listener, xóa config tạm). Thumbnail hiện cho hash hợp lệ, `ffffffff…ffff` cho hash hỏng.
+- Hot file cần thêm: không. Ngoài phạm vi: `scratch/wp20c/` và `app/scratch/` là của WP khác, con không đụng. Mock server chưa có run mẫu với input hash trần (con chỉ giả lập trong trang).
+- Commit message: `feat: RunDiff thumbnails for bare blob hash inputs; ui-icon-variants hue jitter with seed`

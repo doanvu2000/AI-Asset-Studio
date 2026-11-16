@@ -15,7 +15,7 @@ import { isImage, outputBlobs } from './viewers/detect'
 const props = defineProps<{ a: string | null; b: string | null }>()
 const emit = defineEmits<{ close: [] }>()
 
-type Cell = { kind: 'text'; text: string; empty?: boolean } | { kind: 'blobs'; blobs: BlobRef[] }
+type Cell = { kind: 'text'; text: string; empty?: boolean; hash?: string } | { kind: 'blobs'; blobs: BlobRef[] }
 interface Row {
   key: string
   label: string
@@ -67,6 +67,7 @@ async function load(): Promise<void> {
       { detail: da, hero: heroOf(da.steps) },
       { detail: db, hero: heroOf(db.steps) }
     ]
+    void resolveHashes([da, db])
   } catch (e) {
     if (mine !== seq) return
     sides.value = null
@@ -91,6 +92,39 @@ watch(
   { immediate: true }
 )
 
+const HASH_RE = /^[0-9a-f]{64}$/
+const infoCache = new Map<string, Promise<BlobRef | null>>()
+const hashInfo = ref<Record<string, BlobRef | null>>({})
+
+function infoOf(hash: string): Promise<BlobRef | null> {
+  let p = infoCache.get(hash)
+  if (!p) {
+    p = api()
+      .blobInfo(hash)
+      .then((b) => b ?? null)
+      .catch(() => null)
+    infoCache.set(hash, p)
+  }
+  return p
+}
+
+function bareHashes(rec: Record<string, unknown>): string[] {
+  const out: string[] = []
+  for (const v of Object.values(rec)) {
+    for (const x of Array.isArray(v) ? v : [v]) if (typeof x === 'string' && HASH_RE.test(x)) out.push(x)
+  }
+  return out
+}
+
+async function resolveHashes(details: RunDetail[]): Promise<void> {
+  const want = [...new Set(details.flatMap((d) => [...bareHashes(d.run.inputs), ...bareHashes(d.run.params)]))].filter((h) => !(h in hashInfo.value))
+  if (!want.length) return
+  const infos = await Promise.all(want.map(infoOf))
+  hashInfo.value = { ...hashInfo.value, ...Object.fromEntries(want.map((h, i) => [h, infos[i]!])) }
+}
+
+const shortHash = (h: string): string => `${h.slice(0, 8)}…${h.slice(-4)}`
+
 const isBlob = (v: unknown): v is BlobRef =>
   !!v && typeof v === 'object' && typeof (v as BlobRef).hash === 'string' && typeof (v as BlobRef).mime === 'string'
 
@@ -98,11 +132,16 @@ function cellOf(v: unknown): Cell {
   if (v === undefined || v === null || v === '') return { kind: 'text', text: '—', empty: true }
   if (isBlob(v)) return { kind: 'blobs', blobs: [v] }
   if (Array.isArray(v) && v.length && v.every(isBlob)) return { kind: 'blobs', blobs: v }
+  if (typeof v === 'string' && HASH_RE.test(v)) {
+    const info = hashInfo.value[v]
+    return info ? { kind: 'blobs', blobs: [info] } : { kind: 'text', text: shortHash(v), hash: v }
+  }
   if (typeof v === 'string') return { kind: 'text', text: v }
   if (typeof v === 'number' || typeof v === 'boolean') return { kind: 'text', text: String(v) }
   return { kind: 'text', text: JSON.stringify(v, null, 1) }
 }
-const sig = (c: Cell): string => (c.kind === 'blobs' ? `b:${c.blobs.map((x) => x.hash).join(',')}` : `t:${c.text}`)
+const sig = (c: Cell): string =>
+  c.kind === 'blobs' ? `b:${c.blobs.map((x) => x.hash).join(',')}` : c.hash ? `b:${c.hash}` : `t:${c.text}`
 const text = (t: string, empty = false): Cell => ({ kind: 'text', text: t, empty })
 
 function mk(key: string, label: string, a: Cell, b: Cell): Row {

@@ -1439,6 +1439,8 @@ Một ảnh icon / nút (nền trong suốt) → N bản đổi màu bằng xoay
 - inputs:
   - `image` (image; required) — Ảnh icon / nút (nền trong suốt)
   - `count` (int; default 6; 2..12) — Số biến thể màu
+  - `jitter` (float; default 0; 0..45) — Lệch hue ngẫu nhiên (độ, 0 = đều)
+  - `seed` (int; default 0; 0..99999) — Seed lệch hue
   - `review` (bool; default True) — Chờ chọn (tắt = lấy bản đầu)
 
 ## `ui-juice` — UI động (shine, glow, nhún, lấp lánh)
