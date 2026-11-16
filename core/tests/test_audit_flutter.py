@@ -424,3 +424,66 @@ async def test_api_font_fix_uses_plan_id(tmp_path: Path):
             assert done["written"] == 2
             u = (await c.post("/api/audit/undo", json={"backup_id": done["backup_id"]}, headers=AUTH)).json()
             assert u["restored"] == ["pubspec.yaml"]
+
+
+def _dark_proj(tmp: Path, pubspec_assets: str, files: list[str], dart: str = "final x = 1;\n") -> Path:
+    proj = tmp / "darkdemo"
+    (proj / "lib").mkdir(parents=True)
+    (proj / "pubspec.yaml").write_text(
+        "name: d\nenvironment:\n  sdk: '>=3.0.0 <4.0.0'\ndependencies:\n  flutter:\n    sdk: flutter\nflutter:\n"
+        + pubspec_assets, encoding="utf-8")
+    (proj / "lib" / "main.dart").write_text(dart, encoding="utf-8")
+    for rel in files:
+        p = proj / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        if rel.endswith(".svg"):
+            p.write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+        else:
+            _noise(16, 16, 1).save(p)
+    return proj
+
+
+def _dark(proj: Path) -> list[dict]:
+    return _by(au.scan(str(proj)), "dark_missing")
+
+
+def test_dark_suffix_convention_reports_only_missing_ones(tmp_path: Path):
+    proj = _dark_proj(tmp_path, "  assets:\n    - assets/img/\n",
+                      ["assets/img/a.png", "assets/img/a_dark.png", "assets/img/b.png", "assets/img/c.svg",
+                       "assets/img/2.0x/b.png"])
+    found = _dark(proj)
+    assert {f["rel"] for f in found} == {"assets/img/b.png", "assets/img/c.svg"}
+    assert all(f["severity"] == "info" and "fix" not in f and "_dark" in f["msg"] for f in found)
+
+
+def test_dark_directory_convention_and_variant_of_dark(tmp_path: Path):
+    proj = _dark_proj(tmp_path, "  assets:\n    - assets/img/\n    - assets/img/dark/\n",
+                      ["assets/img/a.png", "assets/img/b.webp", "assets/img/dark/a.png", "assets/img/dark/2.0x/a.png"])
+    assert {f["rel"] for f in _dark(proj)} == {"assets/img/b.webp"}
+    top = _dark_proj(tmp_path / "t", "  assets:\n    - assets/images/\n    - assets/dark/images/\n",
+                     ["assets/images/a.png", "assets/images/b.png", "assets/dark/images/a.png"])
+    assert {f["rel"] for f in _dark(top)} == {"assets/images/b.png"}
+
+
+def test_dark_from_code_only_and_no_signal_is_silent(tmp_path: Path):
+    files = ["assets/a.png", "assets/b.png"]
+    quiet = _dark_proj(tmp_path / "q", "  assets:\n    - assets/\n", files)
+    assert _dark(quiet) == []
+    dart = "final t = ThemeData(brightness: Brightness.dark);\n"
+    code = _dark_proj(tmp_path / "c", "  assets:\n    - assets/\n", files, dart)
+    assert {f["rel"] for f in _dark(code)} == set(files)
+    assert all("*_dark" in f["msg"] for f in _dark(code))
+
+
+def test_dark_without_declared_assets_is_silent(tmp_path: Path):
+    proj = _dark_proj(tmp_path, "  uses-material-design: true\n", ["assets/a.png", "assets/a_dark.png", "assets/b.png"])
+    assert _dark(proj) == []
+
+
+def test_dark_groups_many_files_per_folder(tmp_path: Path):
+    many = [f"assets/ic/i{n}.png" for n in range(af.DARK_GROUP_MAX + 1)]
+    proj = _dark_proj(tmp_path, "  assets:\n    - assets/ic/\n    - assets/one/\n",
+                      [*many, "assets/one/x.png", "assets/one/x_dark.png", "assets/one/y.png"])
+    found = {f["rel"]: f for f in _dark(proj)}
+    assert set(found) == {"assets/ic", "assets/one/y.png"}
+    assert found["assets/ic"]["count"] == len(many) and found["assets/ic"]["files"] == many

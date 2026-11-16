@@ -42,6 +42,10 @@ EST_RECHECK = 0.8  # estimated after/before above this is re-encoded exactly bef
 IGNORED = {".ds_store", "thumbs.db", "desktop.ini"}
 CODE_DIRS = ("lib", "test", "integration_test", "bin", "tool", "example")
 FONT_EXTS = (".ttf", ".otf", ".ttc")
+DARK_EXTS = (".png", ".webp", ".svg")
+DARK_CODE = re.compile(r"Brightness\.dark|darkTheme")
+DARK_SUFFIX = re.compile(r"^(?P<stem>.+?)(?P<suf>[_-]dark)$", re.I)
+DARK_GROUP_MAX = 5
 TOKEN = re.compile(r"[\w.@%+-]+(?:/[\w.@%+-]+)*")
 REPORT_TYPE = au.REPORT_TYPE
 ORDER = {t: i for i, t in enumerate(FIX_TYPES)}
@@ -285,8 +289,11 @@ def scan(folder: Path, proj: Path, progress: Any = None) -> dict[str, Any]:
 
     dart, yaml_text = _code_text(proj)
     corpus = set()
+    dark_code = False
     for rel in dart:
-        corpus |= _tail_names(_text(proj / rel))
+        code = _text(proj / rel)
+        dark_code = dark_code or bool(DARK_CODE.search(code))
+        corpus |= _tail_names(code)
     corpus |= _tail_names(yaml_text)
     corpus |= _tail_names(_pubspec_without_assets(text))
     unreferenced = []
@@ -298,6 +305,8 @@ def scan(folder: Path, proj: Path, progress: Any = None) -> dict[str, Any]:
             unreferenced.append({"rel": rel, "kind": au._ref_kind(name) or "other",
                                  "bytes": (proj / rel).stat().st_size})
     unreferenced.sort(key=lambda r: -r["bytes"])
+
+    findings += _dark_findings(sorted({*declared, *walked}), sorted(declared), dark_code, inside)
 
     counts: dict[str, int] = {}
     for f in findings:
@@ -390,6 +399,57 @@ def _group_findings(proj: Path, base: str, members: dict[float, dict[str, Any]],
         out.append(_finding("image_big", "warn", base, msg if not clash else f"{msg} Đã có {stem}.webp cùng thư mục.",
                             fix, bytes=total,
                             members=[{"rel": m["rel"], "hash": file_hash(proj / m["rel"])} for m in members.values()]))
+    return out
+
+
+def _dark_parts(rel: str) -> tuple[str, ...]:
+    return tuple(p for p in PurePosixPath(rel).parts if _scale(p) is None)
+
+
+def _dark_findings(files: list[str], declared: list[str], dark_code: bool, inside: Callable[[str], bool]
+                   ) -> list[dict[str, Any]]:
+    ui = [r for r in files if r.lower().endswith(DARK_EXTS)]
+    stems: set[tuple[tuple[str, ...], str]] = set()
+    suffixes: set[str] = set()
+    dirs: set[str] = set()
+    for r in ui:
+        parts = _dark_parts(r)
+        stem = PurePosixPath(parts[-1]).stem
+        stems.add((parts[:-1], stem.lower()))
+        m = DARK_SUFFIX.match(stem)
+        if m:
+            suffixes.add(m.group("suf"))
+        dirs.update(p for p in parts[:-1] if p.lower() == "dark")
+    if not (suffixes or dirs or dark_code):
+        return []
+    if not (suffixes or dirs):
+        suffixes = {"_dark"}
+    missing: dict[str, list[str]] = {}
+    for r in declared:
+        if not r.lower().endswith(DARK_EXTS) or is_variant(r) or not inside(r):
+            continue
+        parts = _dark_parts(r)
+        stem = PurePosixPath(parts[-1]).stem
+        if DARK_SUFFIX.match(stem) or any(p.lower() == "dark" for p in parts[:-1]):
+            continue
+        folder = parts[:-1]
+        has = any((folder, (stem + s).lower()) in stems for s in suffixes) or any(
+            (folder[:k] + (d, *folder[k:]), stem.lower()) in stems for d in dirs for k in range(len(folder) + 1))
+        if not has:
+            missing.setdefault("/".join(folder), []).append(r)
+    hint = " hoặc ".join([*(f"*{s}" for s in sorted(suffixes)),
+                          *(f"thư mục {d}/" for d in sorted(dirs))])
+    out: list[dict[str, Any]] = []
+    for folder, rels in sorted(missing.items()):
+        if len(rels) > DARK_GROUP_MAX:
+            where = f"{folder}/" if folder else "thư mục gốc"
+            out.append(_finding("dark_missing", "info", folder or ".",
+                                f"{len(rels)} ảnh trong {where} chưa có bản dark (quy ước của project: "
+                                f"{hint}). Chỉ báo, không tự sinh.", count=len(rels), files=rels))
+        else:
+            out += [_finding("dark_missing", "info", r,
+                             f"Project có dark theme nhưng ảnh này chưa có bản dark (quy ước của project: {hint}). "
+                             "Chỉ báo, không tự sinh.") for r in rels]
     return out
 
 

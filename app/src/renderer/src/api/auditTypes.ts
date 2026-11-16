@@ -19,11 +19,13 @@ export interface AuditIssue {
 
 /** Flutter project finding (pubspec assets, resolution variants, heavy images). */
 export interface AuditFinding {
-  code: 'asset_missing' | 'asset_undeclared' | 'variant_missing' | 'image_big'
+  code: 'asset_missing' | 'asset_undeclared' | 'variant_missing' | 'image_big' | 'dark_missing'
   severity: 'error' | 'warn' | 'info'
   rel: string
   msg: string
   bytes?: number
+  count?: number
+  files?: string[]
   fix?: AuditFix
 }
 
