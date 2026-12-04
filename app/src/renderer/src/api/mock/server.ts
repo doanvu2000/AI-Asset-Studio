@@ -45,7 +45,7 @@ import {
   type VersionRow
 } from '../types'
 import { MockFlowBatches, MockFlows } from './flows'
-import type { FlowBatchBody, FlowBatchDetail, FlowBatchSummary } from '../types'
+import type { FlowBatchBody, FlowBatchDetail, FlowBatchSummary, NextActions } from '../types'
 import { renderArt, renderPreviewB64 } from './art'
 import type { RunPreset, RunPresetBody, RunPresetPatch } from '../runPresets'
 import { renderWalkSheet } from './walkSheet'
@@ -805,6 +805,7 @@ export class MockCore implements StudioApi, EventStream {
       { prompt_prefix: 'pixel art, 16-bit', prompt_suffix: 'whimsical forest fantasy, soft greens', negative: 'blurry, text, watermark', preset: 'pixel', pixel: { size: 64, palette: 'sweetie16', colors: 16, outline: 'dark', dither: 'none' }, notes: 'Giữ bảng màu Sweetie 16 cho mọi asset.' },
       t0 - 86400 * 6
     )
+    forest.auto_export_dir = 'D:/Games/RungTien/Assets'
     const knight = mk(
       'Hiệp sĩ Bóng Đêm',
       'Nhân vật và đạo cụ dark fantasy, xuất cho Godot.',
@@ -2114,6 +2115,7 @@ export class MockCore implements StudioApi, EventStream {
   async audit(body: { path: string }): Promise<AuditReport> {
     const slow = /slow/i.test(body.path)
     if (await this.mockScan('audit', body.path, slow ? 320 : 42, slow ? 90 : 20)) throw new ApiError('cancelled', 'Đã huỷ quét', 409)
+    this.auditSeen.set(body.path.trim().toLowerCase(), now())
     const mb = 1048576
     const tex = (rel: string, w: number, h: number, kind: string, before: number, after: number, code = 'mobile'): AuditReport['textures'][number] => ({
       rel, w, h, bytes: Math.round(w * h * 0.6), kind, alpha_channel: true, alpha_used: true, importer: `${rel.split('/').pop()}.meta`, display: null,
@@ -2580,6 +2582,26 @@ export class MockCore implements StudioApi, EventStream {
   async flowBatches(limit?: number): Promise<FlowBatchSummary[]> {
     await this.ready
     return this.flowBatchCore.list(limit)
+  }
+
+  private auditSeen = new Map<string, number>()
+
+  async nextActions(): Promise<NextActions> {
+    await this.ready
+    const t = now()
+    const unpacked: NextActions['unpacked'] = []
+    const stale_audits: NextActions['stale_audits'] = []
+    for (const p of this.projectMap.values()) {
+      if (p.archived) continue
+      const approved = [...this.versionMap.values()].filter((v) => v.project_id === p.id && v.status === 'approved')
+      const lastPack = Math.max(0, ...(this.packMap.get(p.id) ?? []).map((r) => r.created_at))
+      const newest = Math.max(0, ...approved.map((v) => v.created_at))
+      if (approved.length && newest > lastPack) unpacked.push({ project_id: p.id, name: p.name, approved: approved.length, last_pack_at: lastPack || null, newest_approved_at: newest })
+      const dir = p.auto_export_dir.trim()
+      const seen = dir ? this.auditSeen.get(dir.toLowerCase()) : undefined
+      if (dir && (seen === undefined || t - seen > 7 * 86400)) stale_audits.push({ project_id: p.id, name: p.name, folder: dir, last_audit_at: seen ?? null })
+    }
+    return clone({ generated_at: t, unpacked, stale_audits })
   }
 
   async flowBatch(id: string): Promise<FlowBatchDetail> {

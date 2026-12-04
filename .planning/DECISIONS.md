@@ -1,1 +1,2 @@
 - 2026-11-03 · Lượt 12: commit từng phần + push cuối đợt · chủ nhân chọn qua AskUserQuestion
+- 2026-11-17 · Lượt 20: commit từng phần + push cuối đợt (chủ nhân 'ok làm đi' sau đề xuất có ghi cách commit)

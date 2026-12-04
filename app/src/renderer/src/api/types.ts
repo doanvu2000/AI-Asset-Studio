@@ -1291,6 +1291,27 @@ export interface FlowBatchDetail extends FlowBatchSummary {
   retried?: number
 }
 
+export interface NextActionPack {
+  project_id: string
+  name: string
+  approved: number
+  last_pack_at: number | null
+  newest_approved_at: number
+}
+
+export interface NextActionAudit {
+  project_id: string
+  name: string
+  folder: string
+  last_audit_at: number | null
+}
+
+export interface NextActions {
+  generated_at: number
+  unpacked: NextActionPack[]
+  stale_audits: NextActionAudit[]
+}
+
 export interface FlowBatchBody {
   flow_id: string
   items: { inputs: Record<string, unknown>; title?: string }[]

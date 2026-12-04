@@ -28,3 +28,11 @@ Chủ nhân: làm liên tục, 3 tính năng mới, tối ưu UI-UX + flow. Comm
 - [x] WP-19B commit 4d20352 (ghi ở trên). WP-19QA Electron thật 1–5 ĐẠT (Lightbox C Thư viện, Gửi tới không mở lại, nhập per_file/gộp/trùng tên, Gửi gần đây nhớ qua khởi động lại + gỡ mục hỏng, RunDiff + seed khác, console sạch) — docs/qa/r19/QA — 682f8e3. Main sửa nhẹ: focus về nút Gửi tới sau dialog, chạy lại mục gần đây đưa lên đầu — 6aaf059. Nợ: RunDiff input ảnh tạo qua API hiện hash trần (RunDiff.vue:99-101).
 - [x] Full pytest lượt 19: 1885 pass (1 flake chạy lại pass), 6 skip. Push.
 - [x] 16:50 Handoff mới: .planning/HANDOFF-2026-11-03-1650.md (1605 → archive).
+## Phiên 2026-11-17 — lượt 20 (sau HANDOFF-2026-11-03-1650)
+Chủ nhân "ok làm đi" cho 5 việc. Plan: PLAN-2026-11-17-r20.md. Commit từng phần + push cuối.
+- [~] WP-20A (RunDiff thumb + hue jitter), WP-20C (Dashboard việc tiếp theo, giữ hot file), WP-20D (gửi nhiều asset) giao sonnet, chạy nền. WP-20B chờ 1 slot.
+- [x] WP-20A RunDiff hash trần → thumbnail (blobInfo cache), hue_variants jitter 0–45 + seed (jitter=0 như cũ) — check 2/2 OK, typecheck sạch (agent), ảnh docs/qa/r20/WP-20A (main xem) — 3e589fc. Nợ: mảng nhiều hash trần vẫn JSON.
+- [~] WP-20B Flutter lint dark giao sonnet.
+- [x] WP-20D gửi nhiều ảnh: mục 'Chạy recipe/flow cho N ảnh' (max 50, bỏ asset không phải ảnh có toast), NewRunView Nhiều file + FlowStartView Hàng loạt điền sẵn, Gửi gần đây chạy lại được — typecheck sạch (agent), ảnh docs/qa/r20/WP-20D (main xem 01, 02) — c67f877. Góp ý QA: khi chọn nhiều, mục flow đơn (ảnh đầu) đứng trên mục batch dễ nhầm.
+- [x] WP-20B Flutter lint dark_missing (info, gom >5 file/thư mục, suffix _dark/-dark + thư mục dark/, tín hiệu Brightness.dark/darkTheme) — check 2/2 OK (agent), typecheck sạch (main) (main sửa: auditTypes code dark_missing + count/files, AuditView nhãn 'Thiếu bản dark') — a2e1d21.
+- [!] Chủ nhân 'dừng đi': WP-20C dừng giữa chừng (file chưa commit để nguyên). Chưa QA, chưa push.

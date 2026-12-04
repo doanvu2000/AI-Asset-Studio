@@ -65,7 +65,7 @@ import type { FlowValidateResult, SavedWorkflow, WorkflowDef, WorkflowRunDetail,
 import type { CoreDiagnostics, ShaderPresetInfo } from '../../../preload/types'
 import type { AgentActivitySnapshot, GpuState } from './types'
 import type { RunPreset, RunPresetBody, RunPresetPatch } from './runPresets'
-import type { FlowBatchBody, FlowBatchDetail, FlowBatchSummary, GddPlan, GddPlanBody, GddStartBody, GddStartResult } from './types'
+import type { FlowBatchBody, FlowBatchDetail, FlowBatchSummary, NextActions, GddPlan, GddPlanBody, GddStartBody, GddStartResult } from './types'
 import type { EnginePreviewBody, EnginePreviewJob, OpenInEngineResult, PreviewEngine, PreviewEngines } from './enginePreview'
 import type { HitVfx, StepHits } from './hitFx'
 import { devlog } from '@/composables/devlog'
@@ -244,6 +244,7 @@ export interface StudioApi {
   /** One workflow run per item (max 200); `shared_params` are inputs every item gets unless it sets its own. */
   startFlowBatch(body: FlowBatchBody): Promise<FlowBatchDetail>
   flowBatches(limit?: number): Promise<FlowBatchSummary[]>
+  nextActions(): Promise<NextActions>
   flowBatch(id: string): Promise<FlowBatchDetail>
   cancelFlowBatch(id: string): Promise<FlowBatchDetail>
   retryFailedFlowBatch(id: string): Promise<FlowBatchDetail>
@@ -465,6 +466,7 @@ export function createHttpApi(baseUrl: string, token: string): StudioApi {
     cancelFlowRun: (runId) => call('POST', `/api/flow-runs/${enc(runId)}/cancel`),
     startFlowBatch: (body) => call('POST', '/api/flow-batches', body, SLOW_TIMEOUT_MS),
     flowBatches: (limit) => call('GET', `/api/flow-batches${query({ limit })}`),
+    nextActions: () => call('GET', '/api/next-actions'),
     flowBatch: (id) => call('GET', `/api/flow-batches/${enc(id)}`),
     cancelFlowBatch: (id) => call('POST', `/api/flow-batches/${enc(id)}/cancel`, undefined, SLOW_TIMEOUT_MS),
     retryFailedFlowBatch: (id) => call('POST', `/api/flow-batches/${enc(id)}/retry-failed`, undefined, SLOW_TIMEOUT_MS),

@@ -17,6 +17,7 @@ from studio_core.api import hitfx
 from studio_core.api import restyle
 from studio_core.api import region_edit
 from studio_core.api import audit
+from studio_core.api import next_actions
 from studio_core.api import agent
 from studio_core.api import flows
 from studio_core.api import gdd
@@ -48,6 +49,7 @@ def mount_api(app: FastAPI, allowed_origins: list[str]) -> None:
     app.include_router(restyle.router)
     app.include_router(region_edit.router)
     app.include_router(audit.router)
+    app.include_router(next_actions.router)
     app.include_router(agent.router)
     app.include_router(flows.router)
     app.include_router(gdd.router)

@@ -9,6 +9,7 @@ import BlobImage from '@/components/BlobImage.vue'
 import RecipeThumb from '@/components/RecipeThumb.vue'
 import RelTime from '@/components/RelTime.vue'
 import GettingStarted from '@/components/GettingStarted.vue'
+import NextActions from '@/components/NextActions.vue'
 import AgentConnectCard from '@/components/AgentConnectCard.vue'
 import DeviceCard from '@/components/DeviceCard.vue'
 import GpuPanel from '@/components/GpuPanel.vue'
@@ -158,6 +159,8 @@ Bước đang chạy sẽ bị ngắt và phải chạy lại.`
         <GettingStarted class="o-gs" />
 
         <template v-if="!firstTime">
+          <NextActions class="o-next" />
+
           <Transition name="section">
             <section v-if="gates.count" class="sec o-needs" aria-labelledby="sec-you">
               <div class="sec-head">
@@ -232,6 +235,7 @@ Bước đang chạy sẽ bị ngắt và phải chạy lại.`
 .dash {
   gap: var(--sp-8);
 }
+.o-next { order: 0; }
 .o-needs { order: 1; }
 .o-run { order: 2; }
 .o-recent { order: 3; }

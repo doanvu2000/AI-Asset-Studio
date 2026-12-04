@@ -16,3 +16,7 @@ core/build/
 .gpu-lock/
 
 .jin/logs/
+scratch/*/profile/
+scratch/*/cache/
+scratch/**/*.pid
+scratch/**/*.log
